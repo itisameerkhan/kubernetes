@@ -78,7 +78,8 @@ Now, imagine traffic increases and the total CPU usage rises to 350m. This means
 
 ### ⚡ To implement this behaviour, you can define a Horizontal Pod Autoscaler using a Kubernetes manifest like the one below:
 
-> **IMPORTANT** First, create and deploy a **Deployment** that manages the Pods. Then create the **HPA** and connect it to the Deployment using `scaleTargetRef`. HPA will monitor CPU usage and automatically increase or decrease the number of Pods based on the configured target utilization.
+> [!IMPORTANT]
+> First, create and deploy a Deployment that manages the Pods. Then create the HPA and connect it to the Deployment using `scaleTargetRef`. HPA will monitor CPU usage and automatically increase or decrease the number of Pods based on the configured target utilization.
 
 
 ```yml
