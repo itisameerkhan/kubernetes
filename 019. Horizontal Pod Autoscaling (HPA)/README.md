@@ -99,6 +99,58 @@ spec:
       resource: 
         name: cpu
         target: 
-          type: utilization 
+          type: Utilization 
           averageUtilization: 50
 ```
+####  **In This HPA Manifest**
+
+- `scaleTargetRef` specifies which Deployment HPA should monitor and scale. Here, it targets `stayeasy-deployment`.
+
+- `minReplicas: 2` means the Deployment will always maintain at least 2 Pods. `maxReplicas: 10` means HPA cannot scale beyond 10 Pods.
+
+- `metrics` defines what HPA monitors. Here, `resource.name: cpu` tells HPA to monitor CPU usage.
+
+- `averageUtilization: 50` means HPA aims to maintain average CPU utilization at 50% of the CPU request.
+
+## **Understanding Your CPU Values**
+
+ EasyStay Deployment has a CPU request of `25m` and a CPU limit of `100m`.
+
+HPA uses the **CPU request**, not the CPU limit, for its calculation.
+
+$$
+25m \times 50\% = 12.5m
+$$
+
+So, HPA targets an average CPU usage of **12.5m per Pod**. If average usage increases, HPA may add Pods. If it decreases, HPA may remove Pods, but never below 2.
+
+## **How HPA Calculates Pods**
+
+Kubernetes uses this formula:
+
+$$
+DesiredReplicas =
+\left\lceil
+CurrentReplicas \times
+\frac{CurrentUtilization}{TargetUtilization}
+\right\rceil
+$$
+
+
+**Example:** Suppose you have 5 Pods, each using 20m CPU.
+
+CPU utilization = (20m / 25m) × 100 = 80%.
+
+$$
+DesiredReplicas =
+\left\lceil 5 \times \frac{80}{50} \right\rceil
+= 8
+$$
+
+HPA calculates that approximately **8 Pods** are needed instead of 5.
+
+When traffic decreases, HPA can reduce the number of Pods, respecting the minimum and maximum replica limits.
+
+**Remember:** HPA automatically increases or decreases Pods based on resource usage, helping applications handle traffic spikes while saving resources during low traffic. Actual scaling also depends on HPA's stabilization and scaling policies.
+
+---
