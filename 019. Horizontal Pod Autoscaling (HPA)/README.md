@@ -154,3 +154,81 @@ When traffic decreases, HPA can reduce the number of Pods, respecting the minimu
 **Remember:** HPA automatically increases or decreases Pods based on resource usage, helping applications handle traffic spikes while saving resources during low traffic. Actual scaling also depends on HPA's stabilization and scaling policies.
 
 ---
+
+
+### ⚡ Container Resource Metrics: A More Granular Option
+
+`type: Resource` works well in most cases, but in Pods with multiple containers, such as sidecars or proxies, it can be difficult to identify which container's CPU or memory usage should be considered for scaling.
+
+This is where container resource metrics come in.
+
+As of Kubernetes v1.26, the HPA controller supports a new metric type: `ContainerResource`. This allows you to target a specific container by name within a pod and make scaling decisions based solely on its resource usage.
+
+```yml
+apiVersion: autoscaling/v2 
+kind: HorizontalPodAutoscaler 
+metadata: 
+  name: stayeasy-hpa
+spec: 
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: stayeasy-deployment 
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: ContainerResource
+      containerResource: 
+        name: cpu 
+        container: stayeasy-deployment-container
+        target:
+          type: Utilization
+          averageUtilization: 50
+```
+
+
+- `type: ContainerResource` specifies that the HPA should only consider resource usage from the named container `stayeasy-deployment-container`.
+
+- Just like the traditional method, resource usage is calculated based on the **resource request**, not the resource limit.
+
+- Containers that are not named are completely excluded from the calculation.
+
+This approach gives you fine-grained control and ensures that the HPA responds only to the container that truly matters for performance and scalability.
+
+### ⚡ How the Metrics Are Calculated
+
+Whether you’re using `Resource` or `ContainerResource`, it’s important to understand how Kubernetes interprets resource usage:
+
+- CPU usage is measured in millicores (for example, 100m = 0.1 cores).
+
+- Utilisation targets are percentages of the container’s or pod’s requested CPU or memory.
+
+### ⚡ The Limitations of Default CPU/Memory-Based Autoscaling
+
+The default HPA setup uses CPU and memory usage to decide when to increase or decrease the number of Pods. This works well for many basic applications, but it has some limitations, especially in real-world applications where usage is more complex or performance problems are not directly related to CPU usage.
+
+CPU and memory usage show the overall resource usage of a system. They are useful for applications that perform heavy computing tasks, such as video encoding or scientific calculations. However, they may not accurately show how many users are using an application or how much work the application needs to handle.
+
+For example, imagine your web application is receiving a lot of user requests. It might still use only a small amount of CPU because most of its work involves waiting for database queries or responses from external APIs. In this situation, HPA may not increase the number of Pods because CPU usage is low, even though users are experiencing slow responses and the application is under heavy pressure.
+
+Similarly, some applications use background queues such as Kafka, RabbitMQ, or AWS SQS to process tasks. Even when thousands of tasks are waiting in the queue, CPU usage might remain low. This means the application needs more worker Pods to process the waiting tasks, but CPU usage alone may not tell HPA that more Pods are required.
+
+Another limitation is that Kubernetes Metrics Server provides only a limited set of metrics, mainly CPU and memory usage. These metrics may not be enough for applications that need to scale based on their specific requirements or application behaviour.
+
+**This is where Custom Metrics and External Metrics come in.** They allow HPA to scale applications using other metrics, such as the number of requests, waiting tasks in a queue, or other application-specific measurements.
+
+
+### ⚡ Built-in Metrics vs Custom & External Metrics
+
+
+
+Kubernetes supports two main types of metrics for autoscaling:
+
+- **Built-in metrics:** These include CPU and memory usage. They are collected using Metrics Server. They are easy to configure and work well for simple applications.
+- **Custom and External metrics:** These are metrics defined by the user or application. They can measure different things, such as the number of incoming requests, error rate, waiting tasks in a queue, response time (latency), and the amount of work processed (throughput).
+
+The Custom Metrics and External Metrics APIs allow HPA to check these specific metrics and use them to decide when to increase or decrease the number of Pods.
+
+These metrics are usually collected using monitoring tools like Prometheus, along with an adapter such as Prometheus Adapter, which makes the metrics available to HPA.
+
+This allows Kubernetes to make smarter autoscaling decisions based on the actual workload and application requirements, instead of depending only on CPU and memory usage.
